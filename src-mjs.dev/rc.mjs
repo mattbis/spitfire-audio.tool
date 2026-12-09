@@ -1,114 +1,95 @@
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+// SPDX-License-Identifier: GPL-3.0-or-later
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const PROJECT_ROOT = path.resolve(__dirname, '..');
+// 1p
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 
-const RC_FILENAMES = ['.spitfireaudiorc', '.spaurc', '.spitfirememrc', '.spfmrc'];
+const __dirname= path.dirname(fileURLToPath(import.meta.url))
+const PROJECT_ROOT= path.resolve(__dirname, '..')
 
-/**
- * Expands leading ~ or %ENV_VAR% / $ENV_VAR tokens in a path string.
- */
-function expandPath(rawPath) {
-  if (!rawPath) return rawPath;
-  let result = rawPath.trim();
+const RC_FILENAMES= Object.freeze(['.spitfireaudiorc', '.spaurc', '.spitfirememrc', '.spfmrc'])
 
-  if (result.startsWith('~/') || result.startsWith('~\\') || result === '~') {
-    result = path.join(os.homedir(), result.slice(1));
-  }
+function rc_expand_path(raw_path) {
+    if (!raw_path) return raw_path
+    let result= raw_path.trim()
 
-  // Expand Windows %VAR%
-  result = result.replace(/%([^%]+)%/g, (_, name) => process.env[name] ?? `%${name}%`);
-
-  // Expand POSIX $VAR or ${VAR}
-  result = result.replace(/\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?/g, (_, name) => process.env[name] ?? '');
-
-  return path.resolve(result);
-}
-
-/**
- * Parses a key = value or key , value .rc file into an object.
- */
-export function parseRcFile(rcPath) {
-  const cfg = {};
-  if (!fs.existsSync(rcPath)) return cfg;
-
-  const content = fs.readFileSync(rcPath, 'utf8');
-  for (const rawLine of content.split(/\r?\n/)) {
-    const line = rawLine.trim();
-    if (!line || line.startsWith('#') || line.startsWith(';')) continue;
-
-    const match = line.match(/^([A-Za-z0-9_.-]+)\s*(?:=|,|:)\s*(.+)$/);
-    if (!match) continue;
-
-    const key = match[1].trim().toLowerCase();
-    const val = match[2].trim().replace(/^["']|["']$/g, '');
-    cfg[key] = val;
-  }
-  return cfg;
-}
-
-/**
- * Finds the active .rc file in priority order:
- *  1. SPITFIRE_RC environment variable
- *  2. Current working directory (.spitfirememrc or .spfmrc)
- *  3. Project root directory (i:\proc\au\spitfire.tool\.spitfirememrc)
- *  4. User home directory (~/.spitfirememrc or ~/.spfmrc)
- */
-export function findRcFile() {
-  if (process.env.SPITFIRE_RC && fs.existsSync(process.env.SPITFIRE_RC)) {
-    return path.resolve(process.env.SPITFIRE_RC);
-  }
-
-  const searchDirs = [process.cwd(), PROJECT_ROOT, os.homedir()];
-  for (const dir of searchDirs) {
-    for (const name of RC_FILENAMES) {
-      const candidate = path.join(dir, name);
-      if (fs.existsSync(candidate)) {
-        return candidate;
-      }
+    if (result.startsWith('~/') || result.startsWith('~\\') || result === '~') {
+        result= path.join(os.homedir(), result.slice(1))
     }
-  }
-  return null;
+
+    result= result.replace(/%([^%]+)%/g, (_, name) => process.env[name] ?? `%${name}%`)
+    result= result.replace(/\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?/g, (_, name) => process.env[name] ?? '')
+
+    return path.resolve(result)
 }
 
-/**
- * Resolves runtime paths using:
- *  1. Environment variables (SPITFIRE_ETC_DIR, SPITFIRE_APPDATA_DIR)
- *  2. Discovered .spitfirememrc / .spfmrc file
- *  3. Generic cross-machine OS defaults (~/.spitfiremem/settings and %APPDATA%/Spitfire Audio/Settings)
- */
-export function loadRuntimeConfig() {
-  const rcFile = findRcFile();
-  const rc = rcFile ? parseRcFile(rcFile) : {};
+export function rc_parse_file(rc_path) {
+    const cfg= Object.create(null)
+    if (!fs.existsSync(rc_path)) return cfg
 
-  const defaultAppData =
-    process.platform === 'win32'
-      ? path.join(process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming'), 'Spitfire Audio', 'Settings')
-      : path.join(os.homedir(), 'Library', 'Application Support', 'Spitfire Audio', 'Settings');
+    const content= fs.readFileSync(rc_path, 'utf8')
+    for (const raw_line of content.split(/\r?\n/)) {
+        const line= raw_line.trim()
+        if (!line || line.startsWith('#') || line.startsWith(';')) continue
 
-  const defaultEtcDir = path.join(os.homedir(), '.spitfiremem', 'settings');
+        const match= line.match(/^([A-Za-z0-9_.-]+)\s*(?:=|,|:)\s*(.+)$/)
+        if (!match) continue
 
-  const etcDirRaw =
-    process.env.SPITFIRE_ETC_DIR ||
-    rc.etc_dir ||
-    rc.settings_dir ||
-    rc.config_dir ||
-    defaultEtcDir;
+        const key= match[1].trim().toLowerCase()
+        const val= match[2].trim().replace(/^["']|["']$/g, '')
+        cfg[key]= val
+    }
+    return cfg
+}
 
-  const appDataDirRaw =
-    process.env.SPITFIRE_APPDATA_DIR ||
-    rc.appdata_dir ||
-    rc.spitfire_settings_dir ||
-    rc.live_dir ||
-    defaultAppData;
+export function rc_find_file() {
+    if (process.env.SPITFIRE_RC && fs.existsSync(process.env.SPITFIRE_RC)) {
+        return path.resolve(process.env.SPITFIRE_RC)
+    }
 
-  return {
-    rcFile,
-    etcDir: expandPath(etcDirRaw),
-    appDataDir: expandPath(appDataDirRaw),
-    defaultTag: rc.default_tag || 'default',
-  };
+    const search_dirs= [process.cwd(), PROJECT_ROOT, os.homedir()]
+    for (const dir of search_dirs) {
+        for (const name of RC_FILENAMES) {
+            const candidate= path.join(dir, name)
+            if (fs.existsSync(candidate)) {
+                return candidate
+            }
+        }
+    }
+    return null
+}
+
+export function rc_load_runtime_config() {
+    const rc_file= rc_find_file()
+    const rc= rc_file ? rc_parse_file(rc_file) : Object.create(null)
+
+    const default_app_data=
+        process.platform === 'win32'
+            ? path.join(process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming'), 'Spitfire Audio', 'Settings')
+            : path.join(os.homedir(), 'Library', 'Application Support', 'Spitfire Audio', 'Settings')
+
+    const default_etc_dir= path.join(os.homedir(), '.spitfiremem', 'settings')
+
+    const etc_dir_raw=
+        process.env.SPITFIRE_ETC_DIR ||
+        rc.etc_dir ||
+        rc.settings_dir ||
+        rc.config_dir ||
+        default_etc_dir
+
+    const app_data_dir_raw=
+        process.env.SPITFIRE_APPDATA_DIR ||
+        rc.appdata_dir ||
+        rc.spitfire_settings_dir ||
+        rc.live_dir ||
+        default_app_data
+
+    return {
+        rcFile: rc_file,
+        etcDir: rc_expand_path(etc_dir_raw),
+        appDataDir: rc_expand_path(app_data_dir_raw),
+        defaultTag: rc.default_tag || 'default',
+    }
 }

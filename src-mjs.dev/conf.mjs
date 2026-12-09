@@ -1,136 +1,98 @@
-import fs from 'node:fs';
+// SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * Column-aligned .conf reader and writer.
- *
- * Tag .conf format:
- *   # plugin                                         , preload , buffer
- *   BBC Symphony Orchestra.settings                  , 18880   , 198500
- *
- * Aliases .conf format:
- *   # alias    , settings_file
- *   bbcso      , BBC Symphony Orchestra.settings
- */
+// 1p
+import fs from 'node:fs'
 
-export function normalizeSettingsFileName(name) {
-  const trimmed = name.trim();
-  if (trimmed === '*') return '*';
-  return trimmed.toLowerCase().endsWith('.settings') ? trimmed : `${trimmed}.settings`;
+export function conf_normalize_settings_file_name(name) {
+    const trimmed= name.trim()
+    if (trimmed === '*') return '*'
+    return trimmed.toLowerCase().endsWith('.settings') ? trimmed : `${trimmed}.settings`
 }
 
-/**
- * Parses a tag .conf file into a Map<settingsFileName, { preload: string, buffer: string }>
- */
-export function readTagConf(filePath) {
-  const map = new Map();
-  if (!fs.existsSync(filePath)) return map;
+export function conf_read_tag(file_path) {
+    const map= new Map()
+    if (!fs.existsSync(file_path)) return map
 
-  const content = fs.readFileSync(filePath, 'utf8');
-  for (const rawLine of content.split(/\r?\n/)) {
-    const line = rawLine.trim();
-    if (!line || line.startsWith('#')) continue;
+    const content= fs.readFileSync(file_path, 'utf8')
+    for (const raw_line of content.split(/\r?\n/)) {
+        const line= raw_line.trim()
+        if (!line || line.startsWith('#')) continue
 
-    const parts = line.split(',').map((s) => s.trim());
-    if (parts.length < 3) continue;
+        const parts= line.split(',').map((s) => s.trim())
+        if (parts.length < 3) continue
 
-    const fileKey = normalizeSettingsFileName(parts[0]);
-    const preload = parts[1];
-    const buffer = parts[2];
-    map.set(fileKey, { preload, buffer });
-  }
-  return map;
-}
-
-/**
- * Writes a Map<settingsFileName, { preload: string, buffer: string }> to a column-aligned .conf file.
- */
-export function writeTagConf(filePath, entriesMap) {
-  const rows = [];
-  for (const [plugin, { preload, buffer }] of entriesMap.entries()) {
-    rows.push({
-      plugin: String(plugin),
-      preload: String(preload),
-      buffer: String(buffer),
-    });
-  }
-
-  // Sort with '*' first if present, then alphabetically by plugin name
-  rows.sort((a, b) => {
-    if (a.plugin === '*') return -1;
-    if (b.plugin === '*') return 1;
-    return a.plugin.localeCompare(b.plugin);
-  });
-
-  const col1Width = Math.max('# plugin'.length, ...rows.map((r) => r.plugin.length));
-  const col2Width = Math.max('preload'.length, ...rows.map((r) => r.preload.length));
-
-  const lines = [];
-  lines.push(
-    `${'# plugin'.padEnd(col1Width)} , ${'preload'.padEnd(col2Width)} , buffer`
-  );
-
-  for (const r of rows) {
-    lines.push(
-      `${r.plugin.padEnd(col1Width)} , ${r.preload.padEnd(col2Width)} , ${r.buffer}`
-    );
-  }
-
-  fs.writeFileSync(filePath, lines.join('\r\n') + '\r\n', 'utf8');
-}
-
-/**
- * Parses aliases.conf into a Map<alias, settingsFileName>
- */
-export function readAliasesConf(filePath) {
-  const map = new Map();
-  if (!fs.existsSync(filePath)) return map;
-
-  const content = fs.readFileSync(filePath, 'utf8');
-  for (const rawLine of content.split(/\r?\n/)) {
-    const line = rawLine.trim();
-    if (!line || line.startsWith('#')) continue;
-
-    const commaIdx = line.indexOf(',');
-    if (commaIdx === -1) continue;
-
-    const alias = line.slice(0, commaIdx).trim().toLowerCase();
-    const settingsFile = normalizeSettingsFileName(line.slice(commaIdx + 1));
-    if (alias && settingsFile) {
-      map.set(alias, settingsFile);
+        const file_key= conf_normalize_settings_file_name(parts[0])
+        map.set(file_key, { preload: parts[1], buffer: parts[2] })
     }
-  }
-  return map;
+    return map
 }
 
-/**
- * Writes Map<alias, settingsFileName> to a column-aligned aliases.conf file.
- */
-export function writeAliasesConf(filePath, aliasesMap) {
-  const rows = [];
-  for (const [alias, settingsFile] of aliasesMap.entries()) {
-    rows.push({ alias: alias.toLowerCase(), settingsFile });
-  }
+export function conf_write_tag(file_path, entries_map) {
+    const rows= []
+    for (const [plugin, { preload, buffer }] of entries_map.entries()) {
+        rows.push({
+            plugin: String(plugin),
+            preload: String(preload),
+            buffer: String(buffer),
+        })
+    }
 
-  rows.sort((a, b) => a. settingsFile.localeCompare(b.settingsFile));
+    rows.sort((a, b) => {
+        if (a.plugin === '*') return -1
+        if (b.plugin === '*') return 1
+        return a.plugin.localeCompare(b.plugin)
+    })
 
-  const col1Width = Math.max('# alias'.length, ...rows.map((r) => r.alias.length));
-  const lines = [];
-  lines.push(`${'# alias'.padEnd(col1Width)} , settings_file`);
+    const col1_width= Math.max('# plugin'.length, ...rows.map((r) => r.plugin.length))
+    const col2_width= Math.max('preload'.length, ...rows.map((r) => r.preload.length))
 
-  for (const r of rows) {
-    lines.push(`${r.alias.padEnd(col1Width)} , ${r.settingsFile}`);
-  }
+    const lines= [`${'# plugin'.padEnd(col1_width)} , ${'preload'.padEnd(col2_width)} , buffer`]
+    for (const r of rows) {
+        lines.push(`${r.plugin.padEnd(col1_width)} , ${r.preload.padEnd(col2_width)} , ${r.buffer}`)
+    }
 
-  fs.writeFileSync(filePath, lines.join('\r\n') + '\r\n', 'utf8');
+    fs.writeFileSync(file_path, lines.join('\r\n') + '\r\n', 'utf8')
 }
 
-/**
- * Generates a sensible default short alias for a Spitfire .settings filename.
- */
-export function suggestDefaultAlias(fileName, existingAliases = new Set()) {
-  const base = fileName.replace(/\.settings$/i, '').trim();
+export function conf_read_aliases(file_path) {
+    const map= new Map()
+    if (!fs.existsSync(file_path)) return map
 
-  const knownPresets = {
+    const content= fs.readFileSync(file_path, 'utf8')
+    for (const raw_line of content.split(/\r?\n/)) {
+        const line= raw_line.trim()
+        if (!line || line.startsWith('#')) continue
+
+        const comma_idx= line.indexOf(',')
+        if (comma_idx === -1) continue
+
+        const alias= line.slice(0, comma_idx).trim().toLowerCase()
+        const settings_file= conf_normalize_settings_file_name(line.slice(comma_idx + 1))
+        if (alias && settings_file) {
+            map.set(alias, settings_file)
+        }
+    }
+    return map
+}
+
+export function conf_write_aliases(file_path, aliases_map) {
+    const rows= []
+    for (const [alias, settings_file] of aliases_map.entries()) {
+        rows.push({ alias: alias.toLowerCase(), settingsFile: settings_file })
+    }
+
+    rows.sort((a, b) => a.settingsFile.localeCompare(b.settingsFile))
+
+    const col1_width= Math.max('# alias'.length, ...rows.map((r) => r.alias.length))
+    const lines= [`${'# alias'.padEnd(col1_width)} , settings_file`]
+    for (const r of rows) {
+        lines.push(`${r.alias.padEnd(col1_width)} , ${r.settingsFile}`)
+    }
+
+    fs.writeFileSync(file_path, lines.join('\r\n') + '\r\n', 'utf8')
+}
+
+const KNOWN_PRESETS= Object.freeze({
     'Abbey Road One': 'aro',
     'BBC Symphony Orchestra': 'bbcso',
     'Darkstar - Haunted House': 'darkstar',
@@ -147,23 +109,25 @@ export function suggestDefaultAlias(fileName, existingAliases = new Set()) {
     'Originals - Intimate Strings': 'istrings',
     'Originals - Wurli': 'wurli',
     'Solar': 'solar',
-  };
+})
 
-  if (knownPresets[base] && !existingAliases.has(knownPresets[base])) {
-    return knownPresets[base];
-  }
+export function conf_suggest_default_alias(file_name, existing_aliases= new Set()) {
+    const base= file_name.replace(/\.settings$/i, '').trim()
 
-  // Fallback slug generation
-  const slug = base
-    .toLowerCase()
-    .replace(/^originals\s*-\s*/, '')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '');
+    if (Object.hasOwn(KNOWN_PRESETS, base) && !existing_aliases.has(KNOWN_PRESETS[base])) {
+        return KNOWN_PRESETS[base]
+    }
 
-  let candidate = slug || 'plugin';
-  let counter = 2;
-  while (existingAliases.has(candidate)) {
-    candidate = `${slug}-${counter++}`;
-  }
-  return candidate;
+    const slug= base
+        .toLowerCase()
+        .replace(/^originals\s*-\s*/, '')
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '')
+
+    let candidate= slug || 'plugin'
+    let counter= 2
+    while (existing_aliases.has(candidate)) {
+        candidate= `${slug}-${counter++}`
+    }
+    return candidate
 }
