@@ -24,6 +24,9 @@ Instead of swapping entire `.settings` files (which risks clobbering plugin upda
 ### 2. Stopping Excessive Plugin Logging (`spau.tool logging`)
 On huge projects with many Spitfire Audio plugin instances, the plugins write a ton of unnecessary logs into `%APPDATA%\com.spitfireaudio`. `spau.tool logging block-windows` removes access to that directory using Windows ACLs (`icacls`), preventing the plugins from writing log spam.
 
+### 3. Verifying Library Config Paths (`spau.tool paths`)
+Spitfire Audio's main application stores all configured library paths (`config`, `patches`, `presets`, `samples`) as JSON in `%APPDATA%\Spitfire Audio\Settings\Spitfire.properties`. `spau.tool paths` parses that file and checks whether every configured directory actually exists on disk.
+
 ---
 
 ## Directory Structure
@@ -37,6 +40,7 @@ spitfire-audio.tool/
 │   ├── cli.mjs                                   # CLI command router
 │   ├── conf.mjs                                  # Column-aligned .conf parser/writer
 │   ├── juce-xml.mjs                              # Lossless JUCE <PROPERTIES> XML reader/patcher
+│   ├── paths.mjs                                 # Spitfire.properties library path verifier
 │   └── rc.mjs                                    # Runtime .spitfireaudiorc / .spaurc config loader
 ├── .spitfireaudiorc.example                      # Template runtime path configuration
 └── package.json
@@ -95,6 +99,23 @@ All configuration files in `etc_dir` use a clean, automatically column-aligned f
 ## CLI Usage (`spau.tool`)
 
 You can invoke the tool via `spau.tool` or `spitfire-audio-tool`.
+
+### Path Verification Commands (`spau.tool paths`)
+
+```powershell
+# Check all library paths in %APPDATA%\Spitfire Audio\Settings\Spitfire.properties
+spau.tool paths
+
+# Show only missing paths
+spau.tool paths --missing
+
+# Check a custom config file and output JSON
+spau.tool paths path\to\Spitfire.properties --json
+```
+
+Exits with code `0` if all paths exist, or `1` if any are missing.
+
+> **Note:** Do not change your paths unless the plugins fail to load — Spitfire Audio's app may leave legacy or intentionally unused paths in `Spitfire.properties`.
 
 ### Logging Commands (`spau.tool logging`)
 

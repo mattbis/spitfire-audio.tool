@@ -4,6 +4,7 @@
 // 2p
 import { logging_cmd } from './logging.mjs'
 import { mem_cmd } from './mem.mjs'
+import { paths_cmd } from './paths.mjs'
 
 function cli_print_help() {
     console.log(`spau.tool (spitfire-audio-tool) — Spitfire Audio Settings & Logging Manager
@@ -11,8 +12,9 @@ function cli_print_help() {
 Usage:
   spau.tool mem <subcommand>       Manage JUCE preload & buffer tags and aliases
   spau.tool logging <subcommand>   Manage Spitfire Audio plugin logging directory access
+  spau.tool paths <config.json>    Verify Spitfire Audio library config paths exist
 
-Run "spau.tool mem --help" or "spau.tool logging --help" for subcommand details.
+Run "spau.tool mem --help", "spau.tool logging --help", or "spau.tool paths --help" for details.
 `)
 }
 
@@ -29,6 +31,9 @@ async function cli_main() {
             case 'logging':
             case 'log':
                 logging_cmd(rest)
+                break
+            case 'paths':
+                paths_cmd(rest)
                 break
             case 'help':
             case '--help':
