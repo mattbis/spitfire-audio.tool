@@ -44,6 +44,8 @@ spitfire-audio.tool/
 │   ├── paths.mjs                                 # Spitfire.properties library path verifier
 │   ├── rc.mjs                                    # Runtime .spitfireaudiorc / .spaurc config loader
 │   └── voices.mjs                                # JUCE defaultVoiceLimit manager
+├── doc/
+│   └── settings-reference.md                     # Reference for all .settings XML tags
 ├── .spitfireaudiorc.example                      # Template runtime path configuration
 └── package.json
 ```
