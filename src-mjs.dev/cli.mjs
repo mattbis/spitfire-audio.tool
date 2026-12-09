@@ -4,6 +4,7 @@
 // 2p
 import { logging_cmd } from './logging.mjs'
 import { mem_cmd } from './mem.mjs'
+import { mmap_cmd } from './mmap.mjs'
 import { paths_cmd } from './paths.mjs'
 
 function cli_print_help() {
@@ -11,6 +12,7 @@ function cli_print_help() {
 
 Usage:
   spau.tool mem <subcommand>       Manage JUCE preload & buffer tags and aliases
+  spau.tool mmap <subcommand>      Manage JUCE defaultToggleMemoryMap in .settings files
   spau.tool logging <subcommand>   Manage Spitfire Audio plugin logging directory access
   spau.tool paths <config.json>    Verify Spitfire Audio library config paths exist
 
@@ -34,6 +36,10 @@ async function cli_main() {
                 break
             case 'paths':
                 paths_cmd(rest)
+                break
+            case 'mmap':
+            case 'memory-map':
+                mmap_cmd(rest)
                 break
             case 'help':
             case '--help':
