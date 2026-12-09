@@ -8,20 +8,20 @@ import readline from 'node:readline'
 import { execFileSync, spawn } from 'node:child_process'
 // 2p
 import {
-    juce_get_preload_and_buffer as getPreloadAndBuffer,
-    juce_set_preload_and_buffer as setPreloadAndBuffer,
+    juce_get_preload_and_buffer,
+    juce_set_preload_and_buffer,
 } from "./juce-xml.mjs"
 import {
-    conf_normalize_settings_file_name as normalizeSettingsFileName,
-    conf_read_tag as readTagConf,
-    conf_write_tag as writeTagConf,
-    conf_read_aliases as readAliasesConf,
-    conf_write_aliases as writeAliasesConf,
-    conf_suggest_default_alias as suggestDefaultAlias,
+    conf_normalize_settings_file_name,
+    conf_read_tag,
+    conf_write_tag,
+    conf_read_aliases,
+    conf_write_aliases,
+    conf_suggest_default_alias,
 } from "./conf.mjs"
-import { rc_load_runtime_config as loadRuntimeConfig } from "./rc.mjs"
+import { rc_load_runtime_config } from "./rc.mjs"
 
-const RUNTIME_CFG= loadRuntimeConfig()
+const RUNTIME_CFG= rc_load_runtime_config()
 const APPDATA_SETTINGS_DIR= RUNTIME_CFG.appDataDir
 const ETC_SETTINGS_DIR= RUNTIME_CFG.etcDir
 const RC_FILE_USED= RUNTIME_CFG.rcFile
@@ -30,28 +30,28 @@ const ACTIVE_TAG_FILE= path.join(ETC_SETTINGS_DIR, 'active_tag')
 const ALIASES_FILE= path.join(ETC_SETTINGS_DIR, 'aliases.conf')
 const DEFAULT_TAG= RUNTIME_CFG.defaultTag || 'default'
 
-function ensureEtcDir() {
+function mem_ensure_etc_dir() {
     if (!fs.existsSync(ETC_SETTINGS_DIR)) {
         fs.mkdirSync(ETC_SETTINGS_DIR, { recursive: true })
     }
 }
 
-function getTagConfPath(tag) {
+function mem_get_tag_conf_path(tag) {
     return path.join(ETC_SETTINGS_DIR, `${tag}.conf`)
 }
 
-function getActiveTag() {
+function mem_get_active_tag() {
     if (!fs.existsSync(ACTIVE_TAG_FILE)) return DEFAULT_TAG
     const tag= fs.readFileSync(ACTIVE_TAG_FILE, 'utf8').trim()
     return tag || DEFAULT_TAG
 }
 
-function setActiveTag(tag) {
-    ensureEtcDir()
+function mem_set_active_tag(tag) {
+    mem_ensure_etc_dir()
     fs.writeFileSync(ACTIVE_TAG_FILE, `${tag}\r\n`, 'utf8')
 }
 
-function listLiveSettingsFiles() {
+function mem_list_live_settings_files() {
     if (!fs.existsSync(APPDATA_SETTINGS_DIR)) {
         throw new Error(`Spitfire Settings directory not found: ${APPDATA_SETTINGS_DIR}`)
     }
@@ -61,8 +61,8 @@ function listLiveSettingsFiles() {
         .sort((a, b) => a.localeCompare(b))
 }
 
-function listAvailableTags() {
-    ensureEtcDir()
+function mem_list_available_tags() {
+    mem_ensure_etc_dir()
     return fs
         .readdirSync(ETC_SETTINGS_DIR)
         .filter((f) => f.toLowerCase().endsWith('.conf') && f.toLowerCase() !== 'aliases.conf')
@@ -74,7 +74,7 @@ function listAvailableTags() {
         })
 }
 
-function askYesNo(question) {
+function mem_ask_yes_no(question) {
     return new Promise((resolve) => {
         const rl= readline.createInterface({
             input: process.stdin,
@@ -91,7 +91,7 @@ function askYesNo(question) {
 /**
   * Resolves a user query (alias, filename with or without .settings) to the canonical .settings filename.
   */
-function resolveTargetFile(query, aliasesMap, liveFiles) {
+function mem_resolve_target_file(query, aliasesMap, liveFiles) {
     if (query === '*') return '*'
 
     const qLower= query.trim().toLowerCase()
@@ -102,7 +102,7 @@ function resolveTargetFile(query, aliasesMap, liveFiles) {
     }
 
     // 2. Exact filename match (case-insensitive, with or without .settings)
-    const normQuery= normalizeSettingsFileName(query).toLowerCase()
+    const normQuery= conf_normalize_settings_file_name(query).toLowerCase()
     for (const file of liveFiles) {
         if (file.toLowerCase() === normQuery) {
             return file
@@ -130,7 +130,7 @@ function resolveTargetFile(query, aliasesMap, liveFiles) {
   *  3. Specific file entry in default.conf
   *  4. Wildcard '*' entry in default.conf
   */
-function resolveTagTarget(fileName, tag, tagMap, defaultMap) {
+function mem_resolve_tag_target(fileName, tag, tagMap, defaultMap) {
     if (tagMap.has(fileName)) {
         return { ...tagMap.get(fileName), source: tag }
     }
@@ -146,7 +146,7 @@ function resolveTagTarget(fileName, tag, tagMap, defaultMap) {
     return null
 }
 
-function getReverseAliasMap(aliasesMap) {
+function mem_get_reverse_alias_map(aliasesMap) {
     const rev= new Map()
     for (const [alias, file] of aliasesMap.entries()) {
         rev.set(file, alias)
@@ -158,14 +158,14 @@ function getReverseAliasMap(aliasesMap) {
   * COMMAND: init
   * Reads current live .settings files to create default.conf and aliases.conf
   */
-async function cmdInit(args) {
-    ensureEtcDir()
+async function mem_cmd_init(args) {
+    mem_ensure_etc_dir()
     const force= args.includes('--force') || args.includes('-f')
-    const defaultConfPath= getTagConfPath(DEFAULT_TAG)
-    const liveFiles= listLiveSettingsFiles()
+    const defaultConfPath= mem_get_tag_conf_path(DEFAULT_TAG)
+    const liveFiles= mem_list_live_settings_files()
 
     if (fs.existsSync(defaultConfPath) && !force) {
-        const ok= await askYesNo(
+        const ok= await mem_ask_yes_no(
             `default.conf already exists at ${defaultConfPath}. Overwrite with current live values?`
         )
         if (!ok) {
@@ -177,37 +177,37 @@ async function cmdInit(args) {
     const defaultMap= new Map()
     for (const file of liveFiles) {
         const xml= fs.readFileSync(path.join(APPDATA_SETTINGS_DIR, file), 'utf8')
-        const { preload, buffer }= getPreloadAndBuffer(xml)
+        const { preload, buffer }= juce_get_preload_and_buffer(xml)
         defaultMap.set(file, {
             preload: preload ?? '18880',
             buffer: buffer ?? '198500',
         })
     }
 
-    writeTagConf(defaultConfPath, defaultMap)
+    conf_write_tag(defaultConfPath, defaultMap)
     console.log(`Saved ${defaultMap.size} plugins to ${defaultConfPath}`)
 
     // Seed aliases.conf (preserving any existing aliases)
-    const aliasesMap= readAliasesConf(ALIASES_FILE)
-    const reverseAliases= getReverseAliasMap(aliasesMap)
+    const aliasesMap= conf_read_aliases(ALIASES_FILE)
+    const reverseAliases= mem_get_reverse_alias_map(aliasesMap)
     const usedAliases= new Set(aliasesMap.keys())
     let addedAliases= 0
 
     for (const file of liveFiles) {
         if (!reverseAliases.has(file)) {
-            const alias= suggestDefaultAlias(file, usedAliases)
+            const alias= conf_suggest_default_alias(file, usedAliases)
             aliasesMap.set(alias, file)
             usedAliases.add(alias)
             addedAliases++
         }
     }
-    writeAliasesConf(ALIASES_FILE, aliasesMap)
+    conf_write_aliases(ALIASES_FILE, aliasesMap)
     if (addedAliases > 0) {
         console.log(`Generated ${addedAliases} aliases in ${ALIASES_FILE}`)
     }
 
     if (!fs.existsSync(ACTIVE_TAG_FILE)) {
-        setActiveTag(DEFAULT_TAG)
+        mem_set_active_tag(DEFAULT_TAG)
         console.log(`Active tag initialized to "${DEFAULT_TAG}"`)
     }
 }
@@ -216,14 +216,14 @@ async function cmdInit(args) {
   * COMMAND: status
   * Prints column-aligned table of all plugins, live values, active tag target, and status.
   */
-function cmdStatus() {
-    ensureEtcDir()
-    const activeTag= getActiveTag()
-    const liveFiles= listLiveSettingsFiles()
-    const aliasesMap= readAliasesConf(ALIASES_FILE)
-    const revAliases= getReverseAliasMap(aliasesMap)
-    const defaultMap= readTagConf(getTagConfPath(DEFAULT_TAG))
-    const tagMap= activeTag === DEFAULT_TAG ? defaultMap : readTagConf(getTagConfPath(activeTag))
+function mem_cmd_status() {
+    mem_ensure_etc_dir()
+    const activeTag= mem_get_active_tag()
+    const liveFiles= mem_list_live_settings_files()
+    const aliasesMap= conf_read_aliases(ALIASES_FILE)
+    const revAliases= mem_get_reverse_alias_map(aliasesMap)
+    const defaultMap= conf_read_tag(mem_get_tag_conf_path(DEFAULT_TAG))
+    const tagMap= activeTag === DEFAULT_TAG ? defaultMap : conf_read_tag(mem_get_tag_conf_path(activeTag))
 
     console.log(`Active Tag : ${activeTag}`)
     console.log(`RC File    : ${RC_FILE_USED || '(none - using defaults)'}`)
@@ -233,8 +233,8 @@ function cmdStatus() {
     const rows= liveFiles.map((file) => {
         const alias= revAliases.get(file) || '-'
         const xml= fs.readFileSync(path.join(APPDATA_SETTINGS_DIR, file), 'utf8')
-        const live= getPreloadAndBuffer(xml)
-        const target= resolveTagTarget(file, activeTag, tagMap, defaultMap)
+        const live= juce_get_preload_and_buffer(xml)
+        const target= mem_resolve_tag_target(file, activeTag, tagMap, defaultMap)
 
         let state= 'UNTRACKED'
         if (target) {
@@ -292,33 +292,33 @@ function cmdStatus() {
 /**
   * Applies a tag's configuration across all live .settings files, only writing files that changed.
   */
-function applyTagToLiveFiles(tag) {
-    const defaultConfPath= getTagConfPath(DEFAULT_TAG)
+function mem_apply_tag_to_live_files(tag) {
+    const defaultConfPath= mem_get_tag_conf_path(DEFAULT_TAG)
     if (!fs.existsSync(defaultConfPath)) {
         throw new Error(`default.conf not found. Run "spau.tool mem init" first.`)
     }
 
-    const tagConfPath= getTagConfPath(tag)
+    const tagConfPath= mem_get_tag_conf_path(tag)
     if (tag !== DEFAULT_TAG && !fs.existsSync(tagConfPath)) {
         throw new Error(
             `Tag "${tag}" does not exist (${tagConfPath}). Create it with "spau.tool mem tag create ${tag}" or "spau.tool mem set ... --tag ${tag}".`
         )
     }
 
-    const defaultMap= readTagConf(defaultConfPath)
-    const tagMap= tag === DEFAULT_TAG ? defaultMap : readTagConf(tagConfPath)
-    const liveFiles= listLiveSettingsFiles()
+    const defaultMap= conf_read_tag(defaultConfPath)
+    const tagMap= tag === DEFAULT_TAG ? defaultMap : conf_read_tag(tagConfPath)
+    const liveFiles= mem_list_live_settings_files()
 
     let updatedCount= 0
     let unchangedCount= 0
 
     for (const file of liveFiles) {
-        const target= resolveTagTarget(file, tag, tagMap, defaultMap)
+        const target= mem_resolve_tag_target(file, tag, tagMap, defaultMap)
         if (!target) continue
 
         const fullPath= path.join(APPDATA_SETTINGS_DIR, file)
         const xml= fs.readFileSync(fullPath, 'utf8')
-        const result= setPreloadAndBuffer(xml, target.preload, target.buffer)
+        const result= juce_set_preload_and_buffer(xml, target.preload, target.buffer)
 
         if (result.changed) {
             fs.writeFileSync(fullPath, result.xml, 'utf8')
@@ -331,7 +331,7 @@ function applyTagToLiveFiles(tag) {
         }
     }
 
-    setActiveTag(tag)
+    mem_set_active_tag(tag)
     console.log(
         `\nSwitched active tag to "${tag}". Updated ${updatedCount} file(s), ${unchangedCount} unchanged.`
     )
@@ -340,8 +340,8 @@ function applyTagToLiveFiles(tag) {
 /**
   * COMMAND: set <alias|file|*> <preload>, <buffer> [--tag <tag>] [-y]
   */
-async function cmdSet(args) {
-    ensureEtcDir()
+async function mem_cmd_set(args) {
+    mem_ensure_etc_dir()
 
     // Extract optional --tag <tag> and -y / --yes flags
     let explicitTag= null
@@ -388,12 +388,12 @@ async function cmdSet(args) {
         )
     }
 
-    const activeTag= getActiveTag()
+    const activeTag= mem_get_active_tag()
     const targetTag= explicitTag || activeTag
 
     // Prompt if modifying 'default' tag
     if (targetTag === DEFAULT_TAG && !autoYes) {
-        const confirmed= await askYesNo(
+        const confirmed= await mem_ask_yes_no(
             `Active tag is "${DEFAULT_TAG}". Are you sure you want to modify default.conf baseline values?`
         )
         if (!confirmed) {
@@ -404,14 +404,14 @@ async function cmdSet(args) {
         }
     }
 
-    const aliasesMap= readAliasesConf(ALIASES_FILE)
-    const liveFiles= listLiveSettingsFiles()
-    const targetFile= resolveTargetFile(targetQuery, aliasesMap, liveFiles)
+    const aliasesMap= conf_read_aliases(ALIASES_FILE)
+    const liveFiles= mem_list_live_settings_files()
+    const targetFile= mem_resolve_target_file(targetQuery, aliasesMap, liveFiles)
 
-    const tagConfPath= getTagConfPath(targetTag)
-    const tagMap= readTagConf(tagConfPath)
+    const tagConfPath= mem_get_tag_conf_path(targetTag)
+    const tagMap= conf_read_tag(tagConfPath)
     tagMap.set(targetFile, { preload, buffer })
-    writeTagConf(tagConfPath, tagMap)
+    conf_write_tag(tagConfPath, tagMap)
 
     console.log(
         `Saved to ${targetTag}.conf: ${targetFile} -> preload=${preload}, buffer=${buffer}`
@@ -420,17 +420,17 @@ async function cmdSet(args) {
     // If the edited tag is currently active, immediately patch the live .settings file(s)
     if (targetTag === activeTag) {
         const filesToPatch= targetFile === '*' ? liveFiles : [targetFile]
-        const defaultMap= readTagConf(getTagConfPath(DEFAULT_TAG))
+        const defaultMap= conf_read_tag(mem_get_tag_conf_path(DEFAULT_TAG))
 
         for (const file of filesToPatch) {
-            const resolved= resolveTagTarget(file, activeTag, tagMap, defaultMap)
+            const resolved= mem_resolve_tag_target(file, activeTag, tagMap, defaultMap)
             if (!resolved) continue
 
             const fullPath= path.join(APPDATA_SETTINGS_DIR, file)
             if (!fs.existsSync(fullPath)) continue
 
             const xml= fs.readFileSync(fullPath, 'utf8')
-            const res= setPreloadAndBuffer(xml, resolved.preload, resolved.buffer)
+            const res= juce_set_preload_and_buffer(xml, resolved.preload, resolved.buffer)
             if (res.changed) {
                 fs.writeFileSync(fullPath, res.xml, 'utf8')
                 console.log(
@@ -446,8 +446,8 @@ async function cmdSet(args) {
 /**
   * COMMAND: unset <alias|file> [--tag <tag>]
   */
-function cmdUnset(args) {
-    ensureEtcDir()
+function mem_cmd_unset(args) {
+    mem_ensure_etc_dir()
     let explicitTag= null
     const positional= []
 
@@ -463,18 +463,18 @@ function cmdUnset(args) {
         throw new Error('Usage: spau.tool mem unset <alias|file> [--tag <tag>]')
     }
 
-    const activeTag= getActiveTag()
+    const activeTag= mem_get_active_tag()
     const targetTag= explicitTag || activeTag
     if (targetTag === DEFAULT_TAG) {
         throw new Error('Cannot unset entries from default.conf.')
     }
 
-    const aliasesMap= readAliasesConf(ALIASES_FILE)
-    const liveFiles= listLiveSettingsFiles()
-    const targetFile= resolveTargetFile(positional[0], aliasesMap, liveFiles)
+    const aliasesMap= conf_read_aliases(ALIASES_FILE)
+    const liveFiles= mem_list_live_settings_files()
+    const targetFile= mem_resolve_target_file(positional[0], aliasesMap, liveFiles)
 
-    const tagConfPath= getTagConfPath(targetTag)
-    const tagMap= readTagConf(tagConfPath)
+    const tagConfPath= mem_get_tag_conf_path(targetTag)
+    const tagMap= conf_read_tag(tagConfPath)
 
     if (!tagMap.has(targetFile)) {
         console.log(`${targetFile} is not overridden in ${targetTag}.conf`)
@@ -482,16 +482,16 @@ function cmdUnset(args) {
     }
 
     tagMap.delete(targetFile)
-    writeTagConf(tagConfPath, tagMap)
+    conf_write_tag(tagConfPath, tagMap)
     console.log(`Removed ${targetFile} override from ${targetTag}.conf`)
 
     if (targetTag === activeTag && targetFile !== '*') {
-        const defaultMap= readTagConf(getTagConfPath(DEFAULT_TAG))
-        const fallback= resolveTagTarget(targetFile, activeTag, tagMap, defaultMap)
+        const defaultMap= conf_read_tag(mem_get_tag_conf_path(DEFAULT_TAG))
+        const fallback= mem_resolve_tag_target(targetFile, activeTag, tagMap, defaultMap)
         if (fallback) {
             const fullPath= path.join(APPDATA_SETTINGS_DIR, targetFile)
             const xml= fs.readFileSync(fullPath, 'utf8')
-            const res= setPreloadAndBuffer(xml, fallback.preload, fallback.buffer)
+            const res= juce_set_preload_and_buffer(xml, fallback.preload, fallback.buffer)
             if (res.changed) {
                 fs.writeFileSync(fullPath, res.xml, 'utf8')
                 console.log(
@@ -505,32 +505,32 @@ function cmdUnset(args) {
 /**
   * COMMAND: get [alias|file]
   */
-function cmdGet(args) {
+function mem_cmd_get(args) {
     if (args.length === 0) {
-        cmdStatus()
+        mem_cmd_status()
         return
     }
 
-    const aliasesMap= readAliasesConf(ALIASES_FILE)
-    const revAliases= getReverseAliasMap(aliasesMap)
-    const liveFiles= listLiveSettingsFiles()
-    const targetFile= resolveTargetFile(args[0], aliasesMap, liveFiles)
+    const aliasesMap= conf_read_aliases(ALIASES_FILE)
+    const revAliases= mem_get_reverse_alias_map(aliasesMap)
+    const liveFiles= mem_list_live_settings_files()
+    const targetFile= mem_resolve_target_file(args[0], aliasesMap, liveFiles)
 
     const fullPath= path.join(APPDATA_SETTINGS_DIR, targetFile)
     const xml= fs.readFileSync(fullPath, 'utf8')
-    const live= getPreloadAndBuffer(xml)
-    const activeTag= getActiveTag()
-    const tags= listAvailableTags()
+    const live= juce_get_preload_and_buffer(xml)
+    const activeTag= mem_get_active_tag()
+    const tags= mem_list_available_tags()
 
     console.log(`Plugin     : ${targetFile}`)
     console.log(`Alias      : ${revAliases.get(targetFile) || '-'}`)
     console.log(`Live XML   : preload = ${live.preload} , buffer = ${live.buffer}`)
     console.log(`Active Tag : ${activeTag}\n`)
 
-    const defaultMap= readTagConf(getTagConfPath(DEFAULT_TAG))
+    const defaultMap= conf_read_tag(mem_get_tag_conf_path(DEFAULT_TAG))
     const rows= tags.map((tag) => {
-        const tagMap= tag === DEFAULT_TAG ? defaultMap : readTagConf(getTagConfPath(tag))
-        const resolved= resolveTagTarget(targetFile, tag, tagMap, defaultMap)
+        const tagMap= tag === DEFAULT_TAG ? defaultMap : conf_read_tag(mem_get_tag_conf_path(tag))
+        const resolved= mem_resolve_tag_target(targetFile, tag, tagMap, defaultMap)
         return {
             tag: tag === activeTag ? `* ${tag}` : `  ${tag}`,
             preload: resolved ? resolved.preload : '-',
@@ -554,10 +554,10 @@ function cmdGet(args) {
 /**
   * COMMAND: alias [list | set <settings_file> <alias> | rm <alias>]
   */
-function cmdAlias(args) {
-    ensureEtcDir()
+function mem_cmd_alias(args) {
+    mem_ensure_etc_dir()
     const sub= (args[0] || 'list').toLowerCase()
-    const aliasesMap= readAliasesConf(ALIASES_FILE)
+    const aliasesMap= conf_read_aliases(ALIASES_FILE)
 
     if (sub === 'list' || sub === 'ls') {
         const rows= []
@@ -580,8 +580,8 @@ function cmdAlias(args) {
         }
         const newAlias= args[args.length - 1].trim().toLowerCase()
         const fileQuery= args.slice(1, -1).join(' ').trim()
-        const liveFiles= listLiveSettingsFiles()
-        const targetFile= resolveTargetFile(fileQuery, aliasesMap, liveFiles)
+        const liveFiles= mem_list_live_settings_files()
+        const targetFile= mem_resolve_target_file(fileQuery, aliasesMap, liveFiles)
 
         // Remove any existing alias pointing to this file so each file has one canonical alias
         for (const [existingAlias, mappedFile] of aliasesMap.entries()) {
@@ -591,7 +591,7 @@ function cmdAlias(args) {
         }
 
         aliasesMap.set(newAlias, targetFile)
-        writeAliasesConf(ALIASES_FILE, aliasesMap)
+        conf_write_aliases(ALIASES_FILE, aliasesMap)
         console.log(`Alias set: ${newAlias} -> ${targetFile}`)
         return
     }
@@ -606,7 +606,7 @@ function cmdAlias(args) {
         }
         const file= aliasesMap.get(targetAlias)
         aliasesMap.delete(targetAlias)
-        writeAliasesConf(ALIASES_FILE, aliasesMap)
+        conf_write_aliases(ALIASES_FILE, aliasesMap)
         console.log(`Removed alias "${targetAlias}" (${file})`)
         return
     }
@@ -617,17 +617,17 @@ function cmdAlias(args) {
 /**
   * COMMAND: tag [list | use <tag> | create <tag> [--from <tag|live>] | sync]
   */
-function cmdTag(args) {
-    ensureEtcDir()
+function mem_cmd_tag(args) {
+    mem_ensure_etc_dir()
     const sub= (args[0] || 'list').toLowerCase()
-    const activeTag= getActiveTag()
+    const activeTag= mem_get_active_tag()
 
     if (sub === 'list' || sub === 'ls') {
-        const tags= listAvailableTags()
+        const tags= mem_list_available_tags()
         console.log('# Available Tags (* = active):')
         for (const t of tags) {
             const marker= t === activeTag ? '*' : ' '
-            const map= readTagConf(getTagConfPath(t))
+            const map= conf_read_tag(mem_get_tag_conf_path(t))
             console.log(` ${marker} ${t.padEnd(15)} (${map.size} configured entries)`)
         }
         return
@@ -638,7 +638,7 @@ function cmdTag(args) {
         if (!targetTag) {
             throw new Error('Usage: spau.tool mem tag use <tag>')
         }
-        applyTagToLiveFiles(targetTag)
+        mem_apply_tag_to_live_files(targetTag)
         return
     }
 
@@ -647,7 +647,7 @@ function cmdTag(args) {
         if (!newTag) {
             throw new Error('Usage: spau.tool mem tag create <tag> [--from <other_tag|live>]')
         }
-        const confPath= getTagConfPath(newTag)
+        const confPath= mem_get_tag_conf_path(newTag)
         if (fs.existsSync(confPath)) {
             throw new Error(`Tag "${newTag}" already exists at ${confPath}`)
         }
@@ -660,22 +660,22 @@ function cmdTag(args) {
 
         const map= new Map()
         if (fromSource === 'live') {
-            for (const file of listLiveSettingsFiles()) {
+            for (const file of mem_list_live_settings_files()) {
                 const xml= fs.readFileSync(path.join(APPDATA_SETTINGS_DIR, file), 'utf8')
-                const { preload, buffer }= getPreloadAndBuffer(xml)
+                const { preload, buffer }= juce_get_preload_and_buffer(xml)
                 map.set(file, { preload: preload ?? '18880', buffer: buffer ?? '198500' })
             }
         } else if (fromSource) {
-            const srcPath= getTagConfPath(fromSource)
+            const srcPath= mem_get_tag_conf_path(fromSource)
             if (!fs.existsSync(srcPath)) {
                 throw new Error(`Source tag "${fromSource}" does not exist.`)
             }
-            for (const [k, v] of readTagConf(srcPath).entries()) {
+            for (const [k, v] of conf_read_tag(srcPath).entries()) {
                 map.set(k, v)
             }
         }
 
-        writeTagConf(confPath, map)
+        conf_write_tag(confPath, map)
         console.log(
             `Created tag "${newTag}" (${confPath}) with ${map.size} entries${
                 fromSource ? ` cloned from "${fromSource}"` : ' (inherits from default.conf until overridden)'
@@ -686,15 +686,15 @@ function cmdTag(args) {
 
     if (sub === 'sync' || sub === 'pull') {
         const targetTag= args[1] || activeTag
-        const confPath= getTagConfPath(targetTag)
-        const defaultMap= readTagConf(getTagConfPath(DEFAULT_TAG))
-        const tagMap= readTagConf(confPath)
+        const confPath= mem_get_tag_conf_path(targetTag)
+        const defaultMap= conf_read_tag(mem_get_tag_conf_path(DEFAULT_TAG))
+        const tagMap= conf_read_tag(confPath)
         let synced= 0
 
-        for (const file of listLiveSettingsFiles()) {
+        for (const file of mem_list_live_settings_files()) {
             const xml= fs.readFileSync(path.join(APPDATA_SETTINGS_DIR, file), 'utf8')
-            const live= getPreloadAndBuffer(xml)
-            const currentTarget= resolveTagTarget(file, targetTag, tagMap, defaultMap)
+            const live= juce_get_preload_and_buffer(xml)
+            const currentTarget= mem_resolve_tag_target(file, targetTag, tagMap, defaultMap)
 
             if (
                 !currentTarget ||
@@ -707,21 +707,21 @@ function cmdTag(args) {
             }
         }
 
-        writeTagConf(confPath, tagMap)
+        conf_write_tag(confPath, tagMap)
         console.log(`Synced ${synced} modified plugin(s) from live XML into ${targetTag}.conf.`)
         return
     }
 
     // Allow shorthand: `spau.tool mem tag <tagname>` to switch directly if <tagname>.conf exists
-    if (fs.existsSync(getTagConfPath(sub))) {
-        applyTagToLiveFiles(sub)
+    if (fs.existsSync(mem_get_tag_conf_path(sub))) {
+        mem_apply_tag_to_live_files(sub)
         return
     }
 
     throw new Error(`Unknown tag subcommand "${sub}". Use: list, use, create, sync`)
 }
 
-function printMemHelp() {
+function mem_print_help() {
     console.log(`spau.tool mem — Spitfire Audio JUCE Preload & Buffer Tag Manager
 
 Usage:
@@ -745,7 +745,7 @@ Alias Commands:
 `)
 }
 
-function printLoggingHelp() {
+function mem_print_logging_help() {
     console.log(`spau.tool logging — Spitfire Audio Plugin Logging Directory Manager
 
 Usage:
@@ -757,7 +757,7 @@ Usage:
 `)
 }
 
-function resolveLoggingDir(args) {
+function mem_resolve_logging_dir(args) {
     const dirFlagIdx= args.indexOf('--dir')
     if (dirFlagIdx !== -1 && args[dirFlagIdx + 1]) {
         return path.resolve(args[dirFlagIdx + 1])
@@ -766,10 +766,10 @@ function resolveLoggingDir(args) {
     return path.join(appData, 'com.spitfireaudio')
 }
 
-function cmdLogging(args) {
+function mem_cmd_logging(args) {
     const sub= (args[0] || 'status').toLowerCase()
     if (sub === 'help' || sub === '--help' || sub === '-h') {
-        printLoggingHelp()
+        mem_print_logging_help()
         return
     }
 
@@ -777,7 +777,7 @@ function cmdLogging(args) {
         throw new Error('spau.tool logging Windows ACL commands are only supported on Windows.')
     }
 
-    const targetDir= resolveLoggingDir(args.slice(1))
+    const targetDir= mem_resolve_logging_dir(args.slice(1))
 
     if (sub === 'block-windows') {
         if (!fs.existsSync(targetDir)) {
@@ -854,45 +854,45 @@ function cmdLogging(args) {
     throw new Error(`Unknown logging subcommand "${sub}". Run "spau.tool logging --help" for usage.`)
 }
 
-async function cmdMem(args) {
+async function mem_cmd_dispatch(args) {
     const cmd= (args[0] || 'status').toLowerCase()
     const rest= args.slice(1)
 
     switch (cmd) {
         case 'init':
-            await cmdInit(rest)
+            await mem_cmd_init(rest)
             break
         case 'status':
         case 'st':
-            cmdStatus()
+            mem_cmd_status()
             break
         case 'set':
-            await cmdSet(rest)
+            await mem_cmd_set(rest)
             break
         case 'unset':
         case 'reset':
-            cmdUnset(rest)
+            mem_cmd_unset(rest)
             break
         case 'get':
-            cmdGet(rest)
+            mem_cmd_get(rest)
             break
         case 'alias':
         case 'aliases':
-            cmdAlias(rest)
+            mem_cmd_alias(rest)
             break
         case 'tag':
         case 'tags':
-            cmdTag(rest)
+            mem_cmd_tag(rest)
             break
         case 'use':
         case 'switch':
             if (!rest[0]) throw new Error('Usage: spau.tool mem use <tag>')
-            applyTagToLiveFiles(rest[0])
+            mem_apply_tag_to_live_files(rest[0])
             break
         case 'help':
         case '--help':
         case '-h':
-            printMemHelp()
+            mem_print_help()
             break
         default:
             throw new Error(`Unknown mem command "${cmd}". Run "spau.tool mem --help" for usage.`)
@@ -903,16 +903,16 @@ export async function mem_cmd(args) {
     const cmd= (args[0] || "status").toLowerCase()
     const rest= args.slice(1)
     switch (cmd) {
-        case "init": await cmdInit(rest); break
-        case "status": case "st": cmdStatus(); break
-        case "set": await cmdSet(rest); break
-        case "unset": case "reset": cmdUnset(rest); break
-        case "get": cmdGet(rest); break
-        case "alias": case "aliases": cmdAlias(rest); break
-        case "tag": case "tags": cmdTag(rest); break
+        case "init": await mem_cmd_init(rest); break
+        case "status": case "st": mem_cmd_status(); break
+        case "set": await mem_cmd_set(rest); break
+        case "unset": case "reset": mem_cmd_unset(rest); break
+        case "get": mem_cmd_get(rest); break
+        case "alias": case "aliases": mem_cmd_alias(rest); break
+        case "tag": case "tags": mem_cmd_tag(rest); break
         case "use": case "switch":
             if (!rest[0]) throw new Error("Usage: spau.tool mem use <tag>")
-            applyTagToLiveFiles(rest[0])
+            mem_apply_tag_to_live_files(rest[0])
             break
         case "help": case "--help": case "-h":
             console.log("Usage: spau.tool mem <init|status|set|unset|get|tag|alias|use>")
