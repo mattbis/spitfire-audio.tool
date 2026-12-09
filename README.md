@@ -40,8 +40,10 @@ spitfire-audio.tool/
 │   ├── cli.mjs                                   # CLI command router
 │   ├── conf.mjs                                  # Column-aligned .conf parser/writer
 │   ├── juce-xml.mjs                              # Lossless JUCE <PROPERTIES> XML reader/patcher
+│   ├── mmap.mjs                                  # JUCE defaultToggleMemoryMap manager
 │   ├── paths.mjs                                 # Spitfire.properties library path verifier
-│   └── rc.mjs                                    # Runtime .spitfireaudiorc / .spaurc config loader
+│   ├── rc.mjs                                    # Runtime .spitfireaudiorc / .spaurc config loader
+│   └── voices.mjs                                # JUCE defaultVoiceLimit manager
 ├── .spitfireaudiorc.example                      # Template runtime path configuration
 └── package.json
 ```
@@ -116,6 +118,32 @@ spau.tool paths path\to\Spitfire.properties --json
 Exits with code `0` if all paths exist, or `1` if any are missing.
 
 > **Note:** Do not change your paths unless the plugins fail to load — Spitfire Audio's app may leave legacy or intentionally unused paths in `Spitfire.properties`.
+
+### Memory Mapping Commands (`spau.tool mmap`)
+
+```powershell
+# Show defaultToggleMemoryMap for all plugins that have it
+spau.tool mmap status
+
+# Turn memory mapping off for specific plugins/aliases
+spau.tool mmap set off bbcso
+
+# Turn memory mapping off for all plugins that have defaultToggleMemoryMap
+spau.tool mmap set off
+```
+
+### Voice Limit Commands (`spau.tool voices`)
+
+```powershell
+# Show defaultVoiceLimit for all plugins that have it
+spau.tool voices status
+
+# Set voice limit for specific plugins/aliases
+spau.tool voices set 256 bbcso labs
+
+# Set voice limit for all plugins that have defaultVoiceLimit
+spau.tool voices set 128
+```
 
 ### Logging Commands (`spau.tool logging`)
 
