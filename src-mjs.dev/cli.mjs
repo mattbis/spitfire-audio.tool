@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // 2p
+import { lazy_cmd } from './lazy.mjs'
 import { logging_cmd } from './logging.mjs'
 import { mem_cmd } from './mem.mjs'
 import { mmap_cmd } from './mmap.mjs'
@@ -14,6 +15,7 @@ function cli_print_help() {
 Usage:
   spau.tool mem <subcommand>       Manage JUCE preload & buffer tags and aliases
   spau.tool mmap <subcommand>      Manage JUCE defaultToggleMemoryMap in .settings files
+  spau.tool lazy <subcommand>      Manage JUCE defaultLazyTechniquePreload in .settings files
   spau.tool voices <subcommand>    Manage JUCE defaultVoiceLimit in .settings files
   spau.tool logging <subcommand>   Manage Spitfire Audio plugin logging directory access
   spau.tool paths <config.json>    Verify Spitfire Audio library config paths exist
@@ -46,6 +48,10 @@ async function cli_main() {
             case 'voices':
             case 'voice-limit':
                 voices_cmd(rest)
+                break
+            case 'lazy':
+            case 'lazy-preload':
+                lazy_cmd(rest)
                 break
             case 'help':
             case '--help':
