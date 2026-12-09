@@ -1,6 +1,6 @@
 # spitfire-audio-tool (`spau.tool`)
 
-A zero-dependency Node.js CLI tool to manage **Spitfire Audio** plugin memory settings (`defaultPreloadSize` and `defaultBufferSize`) across multiple project profiles ("tags") and block excessive plugin logging on Windows.
+A zero-dependency Node.js CLI tool to manage **Spitfire Audio** plugin memory settings (`defaultPreloadSize` and `defaultBufferSize`) across multiple project profiles ("tags") and provide bulk changes for per project configuration.
 
 ---
 
