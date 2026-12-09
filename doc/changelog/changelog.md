@@ -1,6 +1,28 @@
 # Changelog
 
-All notable changes to **`spitfiremem`** (`spfm` / `spitfire-mem-tool`) are documented in this file.
+All notable changes to **`spitfire-audio-tool`** (`spau.tool`) are documented in this file.
+
+## [Unreleased] - 2026-12-09
+
+### Added
+- **Library Config Path Verifier (`src-mjs.dev/paths.mjs`)**:
+  - Added `spau.tool paths` to parse `%APPDATA%\Spitfire Audio\Settings\Spitfire.properties` (or a custom JSON path) and verify that configured `config`, `patches`, `presets`, and `samples` directories exist on disk (`--missing`, `--json`).
+  - Added disclaimer noting not to change paths unless plugins fail to load, as Spitfire Audio may leave legacy or intentionally unused paths in `Spitfire.properties`.
+- **Memory Mapping Manager (`src-mjs.dev/mmap.mjs`)**:
+  - Added `spau.tool mmap` (`status`, `set <0|1|off|on> [target...]`) to inspect and bulk-toggle `defaultToggleMemoryMap` across `.settings` files that contain the property, with `aliases.conf` support.
+- **Voice Limit Manager (`src-mjs.dev/voices.mjs`)**:
+  - Added `spau.tool voices` (`status`, `set <limit> [target...]`) to inspect and bulk-update `defaultVoiceLimit` across `.settings` files that contain the property, with `aliases.conf` support.
+- **Lazy Technique Preload Manager (`src-mjs.dev/lazy.mjs`)**:
+  - Added `spau.tool lazy` (`status`, `set <0|1|off|on> [target...]`) to inspect and bulk-toggle `defaultLazyTechniquePreload` across `.settings` files that contain the property, with `aliases.conf` support.
+
+### Changed
+- **Code Style (`src-mjs.dev/mem.mjs`)**:
+  - Converted all remaining camelCase functions and `as` import aliases in `mem.mjs` to `libag` `snake_case` topic-prefixed naming (`mem_*`, `juce_*`, `conf_*`, `rc_*`).
+- **Documentation (`README.md`)**:
+  - Updated project description and documented `spau.tool paths`, `spau.tool mmap`, and `spau.tool voices`.
+
+### Removed
+- Removed `TODO.md` after completing the `mem.mjs` naming conversion.
 
 ## [1.0.0] - 2026-11-18
 
