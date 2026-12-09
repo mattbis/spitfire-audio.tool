@@ -1,11 +1,10 @@
 {
-  "name": "spitfiremem",
+  "name": "spitfire-audio-tool",
   "version": "1.0.0",
-  "description": "Spitfire Audio JUCE preload & buffer tag switcher and settings manager",
+  "description": "Spitfire Audio JUCE preload & buffer tag switcher, settings manager, and logging blocker",
   "type": "module",
   "bin": {
-    "spitfire-mem-tool": "./src-mjs.dev/cli.mjs",
-    "spitfiremem": "./src-mjs.dev/cli.mjs",
-    "spfm": "./src-mjs.dev/cli.mjs"
+    "spitfire-audio-tool": "./src-mjs.dev/cli.mjs",
+    "spau.tool": "./src-mjs.dev/cli.mjs"
   }
 }

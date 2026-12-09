@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT_ROOT = path.resolve(__dirname, '..');
 
-const RC_FILENAMES = ['.spitfirememrc', '.spfmrc'];
+const RC_FILENAMES = ['.spitfireaudiorc', '.spaurc', '.spitfirememrc', '.spfmrc'];
 
 /**
  * Expands leading ~ or %ENV_VAR% / $ENV_VAR tokens in a path string.

@@ -1,0 +1,7 @@
+# spitfiremem (.spitfirememrc) configuration
+# Key-value columns (supports ',' or '=' delimiter)
+
+# key        , value
+etc_dir      , I:\etc\au\spitfire\settings
+appdata_dir  , %APPDATA%\Spitfire Audio\Settings
+default_tag  , default

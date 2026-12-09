@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
+import { execFileSync, spawn } from 'node:child_process';
 import { getPreloadAndBuffer, setPreloadAndBuffer } from './juce-xml.mjs';
 import {
   normalizeSettingsFileName,
@@ -110,7 +112,7 @@ function resolveTargetFile(query, aliasesMap, liveFiles) {
   }
 
   throw new Error(
-    `Could not resolve plugin "${query}". Run "spitfire-mem-tool alias list" to see available aliases and files.`
+    `Could not resolve plugin "${query}". Run "spau.tool mem alias list" to see available aliases and files.`
   );
 }
 
@@ -289,13 +291,13 @@ function cmdStatus() {
 function applyTagToLiveFiles(tag) {
   const defaultConfPath = getTagConfPath(DEFAULT_TAG);
   if (!fs.existsSync(defaultConfPath)) {
-    throw new Error(`default.conf not found. Run "spitfire-mem-tool init" first.`);
+    throw new Error(`default.conf not found. Run "spau.tool mem init" first.`);
   }
 
   const tagConfPath = getTagConfPath(tag);
   if (tag !== DEFAULT_TAG && !fs.existsSync(tagConfPath)) {
     throw new Error(
-      `Tag "${tag}" does not exist (${tagConfPath}). Create it with "spitfire-mem-tool tag create ${tag}" or "spitfire-mem-tool set ... --tag ${tag}".`
+      `Tag "${tag}" does not exist (${tagConfPath}). Create it with "spau.tool mem tag create ${tag}" or "spau.tool mem set ... --tag ${tag}".`
     );
   }
 
@@ -356,7 +358,7 @@ async function cmdSet(args) {
 
   if (positional.length < 2) {
     throw new Error(
-      'Usage: spitfire-mem-tool set <alias|file|*> <preload>, <buffer> [--tag <tag>]'
+      'Usage: spau.tool mem set <alias|file|*> <preload>, <buffer> [--tag <tag>]'
     );
   }
 
@@ -371,7 +373,7 @@ async function cmdSet(args) {
 
   if (numTokens.length < 2) {
     throw new Error(
-      'Please provide both preload and buffer values, e.g.: spitfire-mem-tool set bbcso 2000, 198500'
+      'Please provide both preload and buffer values, e.g.: spau.tool mem set bbcso 2000, 198500'
     );
   }
 
@@ -392,7 +394,7 @@ async function cmdSet(args) {
     );
     if (!confirmed) {
       console.log(
-        'Aborted. Tip: switch to or create a project tag first (e.g., "spitfire-mem-tool tag use cwd") or pass "--tag cwd".'
+        'Aborted. Tip: switch to or create a project tag first (e.g., "spau.tool mem tag use cwd") or pass "--tag cwd".'
       );
       return;
     }
@@ -454,7 +456,7 @@ function cmdUnset(args) {
   }
 
   if (positional.length < 1) {
-    throw new Error('Usage: spitfire-mem-tool unset <alias|file> [--tag <tag>]');
+    throw new Error('Usage: spau.tool mem unset <alias|file> [--tag <tag>]');
   }
 
   const activeTag = getActiveTag();
@@ -570,7 +572,7 @@ function cmdAlias(args) {
 
   if (sub === 'set') {
     if (args.length < 3) {
-      throw new Error('Usage: spitfire-mem-tool alias set "<settings file or existing alias>" <new_alias>');
+      throw new Error('Usage: spau.tool mem alias set "<settings file or existing alias>" <new_alias>');
     }
     const newAlias = args[args.length - 1].trim().toLowerCase();
     const fileQuery = args.slice(1, -1).join(' ').trim();
@@ -593,7 +595,7 @@ function cmdAlias(args) {
   if (sub === 'rm' || sub === 'remove' || sub === 'delete') {
     const targetAlias = (args[1] || '').trim().toLowerCase();
     if (!targetAlias) {
-      throw new Error('Usage: spitfire-mem-tool alias rm <alias>');
+      throw new Error('Usage: spau.tool mem alias rm <alias>');
     }
     if (!aliasesMap.has(targetAlias)) {
       throw new Error(`Alias "${targetAlias}" not found.`);
@@ -630,7 +632,7 @@ function cmdTag(args) {
   if (sub === 'use' || sub === 'switch') {
     const targetTag = args[1];
     if (!targetTag) {
-      throw new Error('Usage: spitfire-mem-tool tag use <tag>');
+      throw new Error('Usage: spau.tool mem tag use <tag>');
     }
     applyTagToLiveFiles(targetTag);
     return;
@@ -639,7 +641,7 @@ function cmdTag(args) {
   if (sub === 'create' || sub === 'new') {
     const newTag = args[1];
     if (!newTag) {
-      throw new Error('Usage: spitfire-mem-tool tag create <tag> [--from <other_tag|live>]');
+      throw new Error('Usage: spau.tool mem tag create <tag> [--from <other_tag|live>]');
     }
     const confPath = getTagConfPath(newTag);
     if (fs.existsSync(confPath)) {
@@ -706,7 +708,7 @@ function cmdTag(args) {
     return;
   }
 
-  // Allow shorthand: `spitfire-mem-tool tag <tagname>` to switch directly if <tagname>.conf exists
+  // Allow shorthand: `spau.tool mem tag <tagname>` to switch directly if <tagname>.conf exists
   if (fs.existsSync(getTagConfPath(sub))) {
     applyTagToLiveFiles(sub);
     return;
@@ -716,65 +718,207 @@ function cmdTag(args) {
 }
 
 function printHelp() {
-  console.log(`spitfire-mem-tool — Spitfire Audio JUCE Preload & Buffer Tag Manager
+  console.log(`spau.tool (spitfire-audio-tool) — Spitfire Audio Settings & Logging Manager
 
 Usage:
-  spitfire-mem-tool init                                         Import live .settings into default.conf & seed aliases
-  spitfire-mem-tool status                                       Show active tag, live XML values, and drift status
-  spitfire-mem-tool set <alias|file|*> <preload>, <buffer>       Update active tag (prompts y/n if on default) & live XML
+  spau.tool mem <subcommand>       Manage JUCE preload & buffer tags and aliases
+  spau.tool logging <subcommand>   Manage Spitfire Audio plugin logging directory access
+
+Run "spau.tool mem --help" or "spau.tool logging --help" for subcommand details.
+`);
+}
+
+function printMemHelp() {
+  console.log(`spau.tool mem — Spitfire Audio JUCE Preload & Buffer Tag Manager
+
+Usage:
+  spau.tool mem init                                         Import live .settings into default.conf & seed aliases
+  spau.tool mem status                                       Show active tag, live XML values, and drift status
+  spau.tool mem set <alias|file|*> <preload>, <buffer>       Update active tag (prompts y/n if on default) & live XML
                   [--tag <tag>] [-y]
-  spitfire-mem-tool unset <alias|file> [--tag <tag>]             Remove plugin override from tag & revert to default.conf
-  spitfire-mem-tool get [alias|file]                             Show plugin's live values and values across all tags
+  spau.tool mem unset <alias|file> [--tag <tag>]             Remove plugin override from tag & revert to default.conf
+  spau.tool mem get [alias|file]                             Show plugin's live values and values across all tags
 
 Tag Commands:
-  spitfire-mem-tool tag list                                     List all tags and show which is active
-  spitfire-mem-tool tag use <tag>   (or: spitfire-mem-tool use <tag>)  Switch active tag and patch changed live .settings files
-  spitfire-mem-tool tag create <tag> [--from <tag|live>]         Create a new tag .conf
-  spitfire-mem-tool tag sync [tag]                               Pull any live UI changes from AppData into <tag>.conf
+  spau.tool mem tag list                                     List all tags and show which is active
+  spau.tool mem tag use <tag>   (or: spau.tool mem use <tag>)  Switch active tag and patch changed live .settings files
+  spau.tool mem tag create <tag> [--from <tag|live>]         Create a new tag .conf
+  spau.tool mem tag sync [tag]                               Pull any live UI changes from AppData into <tag>.conf
 
 Alias Commands:
-  spitfire-mem-tool alias list                                   List all short aliases -> .settings files
-  spitfire-mem-tool alias set "<settings file>" <alias>          Assign or rename an alias for a .settings file
-  spitfire-mem-tool alias rm <alias>                             Remove an alias
+  spau.tool mem alias list                                   List all short aliases -> .settings files
+  spau.tool mem alias set "<settings file>" <alias>          Assign or rename an alias for a .settings file
+  spau.tool mem alias rm <alias>                             Remove an alias
 `);
+}
+
+function printLoggingHelp() {
+  console.log(`spau.tool logging — Spitfire Audio Plugin Logging Directory Manager
+
+Usage:
+  spau.tool logging block-windows [--dir <path>]     Deny write/delete access to %APPDATA%\\com.spitfireaudio (read still allowed)
+  spau.tool logging unblock-windows [--dir <path>]   Restore access to %APPDATA%\\com.spitfireaudio
+  spau.tool logging status [--dir <path>]            Show current ACLs and list %APPDATA%\\com.spitfireaudio
+  spau.tool logging check [--dir <path>]             List directory and verify writes are blocked
+  spau.tool logging explorer [--dir <path>]          Open %APPDATA%\\com.spitfireaudio in Windows Explorer
+`);
+}
+
+function resolveLoggingDir(args) {
+  const dirFlagIdx = args.indexOf('--dir');
+  if (dirFlagIdx !== -1 && args[dirFlagIdx + 1]) {
+    return path.resolve(args[dirFlagIdx + 1]);
+  }
+  const appData = process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming');
+  return path.join(appData, 'com.spitfireaudio');
+}
+
+function cmdLogging(args) {
+  const sub = (args[0] || 'status').toLowerCase();
+  if (sub === 'help' || sub === '--help' || sub === '-h') {
+    printLoggingHelp();
+    return;
+  }
+
+  if (process.platform !== 'win32') {
+    throw new Error('spau.tool logging Windows ACL commands are only supported on Windows.');
+  }
+
+  const targetDir = resolveLoggingDir(args.slice(1));
+
+  if (sub === 'block-windows') {
+    if (!fs.existsSync(targetDir)) {
+      fs.mkdirSync(targetDir, { recursive: true });
+    }
+    execFileSync('icacls', [targetDir, '/deny', '*S-1-1-0:(OI)(CI)(WD,AD,WEA,WA,D,DC)'], { stdio: 'inherit' });
+    console.log(`Blocked write/delete access to ${targetDir} (read/list still allowed)`);
+    return;
+  }
+
+  if (sub === 'unblock-windows') {
+    if (!fs.existsSync(targetDir)) {
+      console.log(`Directory does not exist: ${targetDir}`);
+      return;
+    }
+    execFileSync('icacls', [targetDir, '/remove:d', '*S-1-1-0'], { stdio: 'inherit' });
+    console.log(`Restored access to ${targetDir}`);
+    return;
+  }
+
+  if (sub === 'status') {
+    if (!fs.existsSync(targetDir)) {
+      console.log(`Directory does not exist: ${targetDir}`);
+      return;
+    }
+    execFileSync('icacls', [targetDir], { stdio: 'inherit' });
+    try {
+      const entries = fs.readdirSync(targetDir);
+      console.log(`\nContents (${entries.length} item${entries.length === 1 ? '' : 's'}):`);
+      for (const entry of entries) {
+        console.log(`  ${entry}`);
+      }
+    } catch (err) {
+      console.log(`\nContents: unreadable (${err.code || err.message})`);
+    }
+    return;
+  }
+
+  if (sub === 'check') {
+    if (!fs.existsSync(targetDir)) {
+      console.log(`Directory does not exist: ${targetDir}`);
+      return;
+    }
+    try {
+      const entries = fs.readdirSync(targetDir);
+      console.log(`Readable: yes (${entries.length} item${entries.length === 1 ? '' : 's'} in ${targetDir})`);
+      for (const entry of entries) {
+        console.log(`  ${entry}`);
+      }
+    } catch (err) {
+      console.log(`Readable: no (${err.code || err.message})`);
+    }
+    const probeFile = path.join(targetDir, `.spau-write-test-${Date.now()}`);
+    try {
+      fs.writeFileSync(probeFile, 'test');
+      fs.unlinkSync(probeFile);
+      console.log('Write check: ALLOWED (logs can still be written)');
+    } catch (err) {
+      console.log(`Write check: BLOCKED (${err.code || err.message})`);
+    }
+    return;
+  }
+
+  if (sub === 'explorer') {
+    if (!fs.existsSync(targetDir)) {
+      console.log(`Directory does not exist: ${targetDir}`);
+      return;
+    }
+    spawn('explorer.exe', [targetDir], { detached: true, stdio: 'ignore' }).unref();
+    console.log(`Opened ${targetDir} in Explorer`);
+    return;
+  }
+
+  throw new Error(`Unknown logging subcommand "${sub}". Run "spau.tool logging --help" for usage.`);
+}
+
+async function cmdMem(args) {
+  const cmd = (args[0] || 'status').toLowerCase();
+  const rest = args.slice(1);
+
+  switch (cmd) {
+    case 'init':
+      await cmdInit(rest);
+      break;
+    case 'status':
+    case 'st':
+      cmdStatus();
+      break;
+    case 'set':
+      await cmdSet(rest);
+      break;
+    case 'unset':
+    case 'reset':
+      cmdUnset(rest);
+      break;
+    case 'get':
+      cmdGet(rest);
+      break;
+    case 'alias':
+    case 'aliases':
+      cmdAlias(rest);
+      break;
+    case 'tag':
+    case 'tags':
+      cmdTag(rest);
+      break;
+    case 'use':
+    case 'switch':
+      if (!rest[0]) throw new Error('Usage: spau.tool mem use <tag>');
+      applyTagToLiveFiles(rest[0]);
+      break;
+    case 'help':
+    case '--help':
+    case '-h':
+      printMemHelp();
+      break;
+    default:
+      throw new Error(`Unknown mem command "${cmd}". Run "spau.tool mem --help" for usage.`);
+  }
 }
 
 async function main() {
   const args = process.argv.slice(2);
-  const cmd = (args[0] || 'status').toLowerCase();
+  const cmd = (args[0] || 'help').toLowerCase();
   const rest = args.slice(1);
 
   try {
     switch (cmd) {
-      case 'init':
-        await cmdInit(rest);
+      case 'mem':
+        await cmdMem(rest);
         break;
-      case 'status':
-      case 'st':
-        cmdStatus();
-        break;
-      case 'set':
-        await cmdSet(rest);
-        break;
-      case 'unset':
-      case 'reset':
-        cmdUnset(rest);
-        break;
-      case 'get':
-        cmdGet(rest);
-        break;
-      case 'alias':
-      case 'aliases':
-        cmdAlias(rest);
-        break;
-      case 'tag':
-      case 'tags':
-        cmdTag(rest);
-        break;
-      case 'use':
-      case 'switch':
-        if (!rest[0]) throw new Error('Usage: spitfire-mem-tool use <tag>');
-        applyTagToLiveFiles(rest[0]);
+      case 'logging':
+      case 'log':
+        cmdLogging(rest);
         break;
       case 'help':
       case '--help':
@@ -782,7 +926,7 @@ async function main() {
         printHelp();
         break;
       default:
-        throw new Error(`Unknown command "${cmd}". Run "spitfire-mem-tool --help" for usage.`);
+        throw new Error(`Unknown command "${cmd}". Run "spau.tool --help" for usage.`);
     }
   } catch (err) {
     console.error(`Error: ${err.message}`);
