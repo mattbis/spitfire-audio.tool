@@ -5,6 +5,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 // 2p
+import { backup_ensure_snapshot } from './backup.mjs'
 import { conf_normalize_settings_file_name, conf_read_aliases } from './conf.mjs'
 import { juce_get_prop, juce_set_prop } from './juce-xml.mjs'
 import { rc_load_runtime_config } from './rc.mjs'
@@ -72,7 +73,9 @@ function lazy_status(appdata_dir) {
     console.log(`Found ${found} plugin(s) with ${PROP_LAZY_PRELOAD} (out of ${files.length} .settings files).`)
 }
 
-function lazy_set(appdata_dir, etc_dir, raw_val, targets) {
+function lazy_set(rc, raw_val, targets) {
+    const appdata_dir= rc.appDataDir
+    const etc_dir= rc.etcDir
     if (!fs.existsSync(appdata_dir)) {
         throw new Error(`AppData settings directory not found: ${appdata_dir}`)
     }
@@ -83,6 +86,7 @@ function lazy_set(appdata_dir, etc_dir, raw_val, targets) {
 
     let changed_count= 0
     let skipped_count= 0
+    let backed_up= false
 
     for (const file of files) {
         const full_path= path.join(appdata_dir, file)
@@ -104,6 +108,10 @@ function lazy_set(appdata_dir, etc_dir, raw_val, targets) {
 
         const res= juce_set_prop(xml, PROP_LAZY_PRELOAD, new_val)
         if (res.changed) {
+            if (!backed_up) {
+                backup_ensure_snapshot(rc, 'lazy-set')
+                backed_up= true
+            }
             fs.writeFileSync(full_path, res.xml, 'utf8')
             console.log(`[UPDATED] ${file}: ${old_val} -> ${new_val}`)
             changed_count++
@@ -134,7 +142,7 @@ export function lazy_cmd(args) {
         if (!raw_val) {
             throw new Error('Missing value for "lazy set". Usage: spau.tool lazy set <0|1|off|on> [target...]')
         }
-        lazy_set(rc.appDataDir, rc.etcDir, raw_val, args.slice(2))
+        lazy_set(rc, raw_val, args.slice(2))
         return
     }
 

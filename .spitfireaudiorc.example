@@ -5,4 +5,6 @@
 # key        , value
 etc_dir      , ~/.spitfiremem/settings
 appdata_dir  , %APPDATA%\Spitfire Audio\Settings
+backup_dir   , ~/.spitfiremem/backups
+auto_backup  , true
 default_tag  , default

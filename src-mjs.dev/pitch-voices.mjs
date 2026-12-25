@@ -5,6 +5,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 // 2p
+import { backup_ensure_snapshot } from './backup.mjs'
 import { conf_normalize_settings_file_name, conf_read_aliases } from './conf.mjs'
 import { juce_get_prop, juce_set_prop } from './juce-xml.mjs'
 import { rc_load_runtime_config } from './rc.mjs'
@@ -72,7 +73,9 @@ function pitch_voices_status(appdata_dir) {
     console.log(`Found ${found} plugin(s) with ${PROP_PITCH_VOICE_LIMIT} (out of ${files.length} .settings files).`)
 }
 
-function pitch_voices_set(appdata_dir, etc_dir, raw_limit, targets) {
+function pitch_voices_set(rc, raw_limit, targets) {
+    const appdata_dir= rc.appDataDir
+    const etc_dir= rc.etcDir
     if (!fs.existsSync(appdata_dir)) {
         throw new Error(`AppData settings directory not found: ${appdata_dir}`)
     }
@@ -83,6 +86,7 @@ function pitch_voices_set(appdata_dir, etc_dir, raw_limit, targets) {
 
     let changed_count= 0
     let skipped_count= 0
+    let backed_up= false
 
     for (const file of files) {
         const full_path= path.join(appdata_dir, file)
@@ -104,6 +108,10 @@ function pitch_voices_set(appdata_dir, etc_dir, raw_limit, targets) {
 
         const res= juce_set_prop(xml, PROP_PITCH_VOICE_LIMIT, new_val)
         if (res.changed) {
+            if (!backed_up) {
+                backup_ensure_snapshot(rc, 'pitch-voices-set')
+                backed_up= true
+            }
             fs.writeFileSync(full_path, res.xml, 'utf8')
             console.log(`[UPDATED] ${file}: ${old_val} -> ${new_val}`)
             changed_count++
@@ -134,7 +142,7 @@ export function pitch_voices_cmd(args) {
         if (!raw_limit) {
             throw new Error('Missing value for "pitch-voices set". Usage: spau.tool pitch-voices set <limit> [target...]')
         }
-        pitch_voices_set(rc.appDataDir, rc.etcDir, raw_limit, args.slice(2))
+        pitch_voices_set(rc, raw_limit, args.slice(2))
         return
     }
 

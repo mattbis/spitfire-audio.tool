@@ -61,6 +61,14 @@ export function rc_find_file() {
     return null
 }
 
+function rc_parse_bool(raw, fallback) {
+    if (raw === undefined || raw === null || raw === '') return fallback
+    const lower= String(raw).trim().toLowerCase()
+    if (lower === '1' || lower === 'true' || lower === 'yes' || lower === 'on') return true
+    if (lower === '0' || lower === 'false' || lower === 'no' || lower === 'off') return false
+    return fallback
+}
+
 export function rc_load_runtime_config() {
     const rc_file= rc_find_file()
     const rc= rc_file ? rc_parse_file(rc_file) : Object.create(null)
@@ -79,6 +87,8 @@ export function rc_load_runtime_config() {
         rc.config_dir ||
         default_etc_dir
 
+    const etc_dir= rc_expand_path(etc_dir_raw)
+
     const app_data_dir_raw=
         process.env.SPITFIRE_APPDATA_DIR ||
         rc.appdata_dir ||
@@ -86,10 +96,23 @@ export function rc_load_runtime_config() {
         rc.live_dir ||
         default_app_data
 
+    const default_backup_dir= path.join(path.dirname(etc_dir), 'backups')
+    const backup_dir_raw=
+        process.env.SPITFIRE_BACKUP_DIR ||
+        rc.backup_dir ||
+        default_backup_dir
+
+    const auto_backup_raw=
+        process.env.SPITFIRE_AUTO_BACKUP !== undefined
+            ? process.env.SPITFIRE_AUTO_BACKUP
+            : rc.auto_backup
+
     return {
         rcFile: rc_file,
-        etcDir: rc_expand_path(etc_dir_raw),
+        etcDir: etc_dir,
         appDataDir: rc_expand_path(app_data_dir_raw),
+        backupDir: rc_expand_path(backup_dir_raw),
+        autoBackup: rc_parse_bool(auto_backup_raw, true),
         defaultTag: rc.default_tag || 'default',
     }
 }

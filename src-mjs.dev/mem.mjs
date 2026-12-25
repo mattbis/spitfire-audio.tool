@@ -20,6 +20,7 @@ import {
     conf_suggest_default_alias,
 } from "./conf.mjs"
 import { rc_load_runtime_config } from "./rc.mjs"
+import { backup_ensure_snapshot } from "./backup.mjs"
 
 const RUNTIME_CFG= rc_load_runtime_config()
 const APPDATA_SETTINGS_DIR= RUNTIME_CFG.appDataDir
@@ -311,6 +312,7 @@ function mem_apply_tag_to_live_files(tag) {
 
     let updatedCount= 0
     let unchangedCount= 0
+    let backedUp= false
 
     for (const file of liveFiles) {
         const target= mem_resolve_tag_target(file, tag, tagMap, defaultMap)
@@ -321,6 +323,10 @@ function mem_apply_tag_to_live_files(tag) {
         const result= juce_set_preload_and_buffer(xml, target.preload, target.buffer)
 
         if (result.changed) {
+            if (!backedUp) {
+                backup_ensure_snapshot(RUNTIME_CFG, 'mem-use')
+                backedUp= true
+            }
             fs.writeFileSync(fullPath, result.xml, 'utf8')
             updatedCount++
             console.log(
@@ -421,6 +427,7 @@ async function mem_cmd_set(args) {
     if (targetTag === activeTag) {
         const filesToPatch= targetFile === '*' ? liveFiles : [targetFile]
         const defaultMap= conf_read_tag(mem_get_tag_conf_path(DEFAULT_TAG))
+        let backedUp= false
 
         for (const file of filesToPatch) {
             const resolved= mem_resolve_tag_target(file, activeTag, tagMap, defaultMap)
@@ -431,6 +438,10 @@ async function mem_cmd_set(args) {
 
             const xml= fs.readFileSync(fullPath, 'utf8')
             const res= juce_set_preload_and_buffer(xml, resolved.preload, resolved.buffer)
+            if (res.changed && !backedUp) {
+                backup_ensure_snapshot(RUNTIME_CFG, 'mem-set')
+                backedUp= true
+            }
             if (res.changed) {
                 fs.writeFileSync(fullPath, res.xml, 'utf8')
                 console.log(
@@ -492,6 +503,9 @@ function mem_cmd_unset(args) {
             const fullPath= path.join(APPDATA_SETTINGS_DIR, targetFile)
             const xml= fs.readFileSync(fullPath, 'utf8')
             const res= juce_set_preload_and_buffer(xml, fallback.preload, fallback.buffer)
+            if (res.changed) {
+                backup_ensure_snapshot(RUNTIME_CFG, 'mem-unset')
+            }
             if (res.changed) {
                 fs.writeFileSync(fullPath, res.xml, 'utf8')
                 console.log(

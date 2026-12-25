@@ -2,6 +2,15 @@
 
 All notable changes to **`spitfire-audio-tool`** (`spau.tool`) are documented in this file.
 
+## [Unreleased] - 2026-12-25
+
+### Added
+- **Zero-Dependency PKZIP & XML Backup (`src-mjs.dev/zip.mjs`, `src-mjs.dev/backup-store.mjs`, `src-mjs.dev/backup.mjs`)**:
+  - Added pure Node.js PKZIP reader/writer built on `node:zlib` (`crc32`, `deflateRawSync`, `inflateRawSync`) with Zip Slip path validation.
+  - Added `spau.tool backup` (`create`, `list`, `diff`, `restore`, `prune`) storing deduplicated `*.settings` snapshots in `<etc_dir>/../backups` (configurable via `backup_dir` / `SPITFIRE_BACKUP_DIR`).
+  - Wired automatic pre-mutation snapshots (`auto_backup`, default `true`) before `mem`, `mmap`, `voices`, `lazy`, and `pitch-voices` modify live `.settings` files.
+  - Added end-to-end tests in `src-mjs.testing/backup-zip.test.mjs`.
+
 ## [Unreleased] - 2026-12-09
 
 ### Added

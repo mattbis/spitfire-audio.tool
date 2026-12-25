@@ -37,13 +37,22 @@ spitfire-audio.tool/
 │   ├── spau.tool.sh / spau.tool.cmd              # Short CLI launcher
 │   └── spitfire-audio-tool.sh / .cmd             # Full-named CLI launcher
 ├── src-mjs.dev/
+│   ├── backup.mjs                                # Zip backup, diff, restore & prune CLI
+│   ├── backup-store.mjs                          # Content-hashed snapshot & archive store
 │   ├── cli.mjs                                   # CLI command router
 │   ├── conf.mjs                                  # Column-aligned .conf parser/writer
 │   ├── juce-xml.mjs                              # Lossless JUCE <PROPERTIES> XML reader/patcher
+│   ├── lazy.mjs                                  # JUCE defaultLazyTechniquePreload manager
+│   ├── logging.mjs                               # Plugin logging directory ACL manager
+│   ├── mem.mjs                                   # Preload/buffer tag & alias manager
 │   ├── mmap.mjs                                  # JUCE defaultToggleMemoryMap manager
 │   ├── paths.mjs                                 # Spitfire.properties library path verifier
+│   ├── pitch-voices.mjs                          # JUCE defaultPitchStretchVoiceLimit manager
 │   ├── rc.mjs                                    # Runtime .spitfireaudiorc / .spaurc config loader
-│   └── voices.mjs                                # JUCE defaultVoiceLimit manager
+│   ├── voices.mjs                                # JUCE defaultVoiceLimit manager
+│   └── zip.mjs                                   # Zero-dependency PKZIP reader/writer (node:zlib)
+├── src-mjs.testing/
+│   └── backup-zip.test.mjs                       # PKZIP & backup workflow tests
 ├── doc/
 │   └── settings-reference.md                     # Reference for all .settings XML tags
 ├── .spitfireaudiorc.example                      # Template runtime path configuration
@@ -56,7 +65,7 @@ spitfire-audio.tool/
 
 No personal paths are hardcoded in the source code. At startup, `spau.tool` resolves paths in the following priority order:
 
-1. **Environment variables:** `SPITFIRE_ETC_DIR`, `SPITFIRE_APPDATA_DIR`, `SPITFIRE_RC`
+1. **Environment variables:** `SPITFIRE_ETC_DIR`, `SPITFIRE_APPDATA_DIR`, `SPITFIRE_BACKUP_DIR`, `SPITFIRE_AUTO_BACKUP`, `SPITFIRE_RC`
 2. **`.spitfireaudiorc` (or `.spaurc`, with `.spitfirememrc` / `.spfmrc` fallback)** searched in:
    * Current working directory
    * Project root directory (`spitfire-audio.tool/.spitfireaudiorc`)
@@ -64,6 +73,8 @@ No personal paths are hardcoded in the source code. At startup, `spau.tool` reso
 3. **Cross-platform fallback defaults:**
    * `etc_dir`: `~/.spitfiremem/settings`
    * `appdata_dir`: `%APPDATA%\Spitfire Audio\Settings` (Windows) or `~/Library/Application Support/Spitfire Audio/Settings` (macOS)
+   * `backup_dir`: `<etc_dir>/../backups` (e.g. `~/.spitfiremem/backups`)
+   * `auto_backup`: `true` (takes a deduplicated `.zip` snapshot before mutating live `.settings` files)
 
 ### Example `.spitfireaudiorc`
 
@@ -71,6 +82,8 @@ No personal paths are hardcoded in the source code. At startup, `spau.tool` reso
 # key        , value
 etc_dir      , I:\etc\au\spitfire\settings
 appdata_dir  , %APPDATA%\Spitfire Audio\Settings
+backup_dir   , I:\etc\au\spitfire\backups
+auto_backup  , true
 default_tag  , default
 ```
 
@@ -164,6 +177,30 @@ spau.tool logging explorer
 ```
 
 *(Pass `--dir <path>` to target a custom directory instead of `%APPDATA%\com.spitfireaudio`.)*
+
+### Backup & Restore Commands (`spau.tool backup`)
+
+Snapshots live `*.settings` XML files into timestamped `.zip` archives using a zero-dependency `node:zlib` PKZIP reader/writer, with SHA-256 content deduplication and automatic pre-mutation snapshots before live writes.
+
+```powershell
+# Create a backup snapshot (skips if live XMLs match latest backup unless --force)
+spau.tool backup
+spau.tool backup create --note before-update
+
+# List stored backup archives
+spau.tool backup list
+
+# Diff live XML properties against latest backup (or by 1-based index / path)
+spau.tool backup diff
+spau.tool backup diff 1
+
+# Preview or restore from a backup (takes a pre-restore snapshot first)
+spau.tool backup restore 1 --dry-run
+spau.tool backup restore 1 bbcso
+
+# Keep only the newest N backups
+spau.tool backup prune --keep 20
+```
 
 ### Memory & Tag Commands (`spau.tool mem`)
 
