@@ -1,0 +1,10 @@
+{
+  "name": "spitfire-audio-tool",
+  "version": "1.0.0",
+  "description": "Spitfire Audio JUCE preload & buffer tag switcher, settings manager, and logging blocker",
+  "type": "module",
+  "bin": {
+    "spitfire-audio-tool": "./src-mjs.dev/cli.mjs",
+    "spau.tool": "./src-mjs.dev/cli.mjs"
+  }
+}
